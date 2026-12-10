@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mes alias mail</title>
+<meta name="theme-color" content="#111827">
+<link rel="icon" href="../icon-192.png">
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--acc:#38bdf8;--ok:#22c55e;--bad:#ef4444}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt)}
+header{padding:18px 16px 8px;max-width:900px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:22px;margin:0}
+.base{font-size:13px;color:var(--mut)}
+main{max-width:900px;margin:auto;padding:0 16px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;color:var(--txt);background:#0b1222;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+input,select{flex:1;min-width:140px}
+button{cursor:pointer;background:#1d4ed8;border-color:#1d4ed8;white-space:nowrap}
+button.sec{background:#0b1222;border-color:var(--line)}
+button.small{padding:6px 9px;font-size:13px}
+button.danger{background:transparent;border-color:#7f1d1d;color:#fca5a5}
+#preview{font-family:ui-monospace,Menlo,monospace;font-size:15px;color:var(--acc);word-break:break-all;margin:10px 0 2px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 4px}
+.tab{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:14px}
+.tab.on{background:var(--txt);color:#0f172a}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.cat h3{margin:18px 0 6px;font-size:15px;display:flex;align-items:center;gap:6px}
+.cat h3 .n{color:var(--mut);font-weight:400}
+.item{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px;margin:6px 0;background:#0b1222}
+.item .a{flex:1;min-width:0}
+.item .mail{font-family:ui-monospace,Menlo,monospace;font-size:14px;word-break:break-all}
+.item .note{font-size:12px;color:var(--mut)}
+.empty{color:var(--mut);text-align:center;padding:30px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ok);color:#052e16;padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:.2s;pointer-events:none}
+#toast.show{opacity:1}
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:14px;max-width:440px;width:92%}
+dialog::backdrop{background:#000a}
+label{font-size:13px;color:var(--mut);display:block;margin:10px 0 4px}
+.help{font-size:13px;color:var(--mut);line-height:1.5}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>✉️ Mes alias mail</h1><div class="base" id="baseLbl"></div></div>
+  <button class="sec small" onclick="openSettings()">⚙️ Réglages</button>
+</header>
+<main>
+  <div class="card">
+    <div class="row">
+      <input id="tag" placeholder="Pour quoi ? (ex : netflix, steam, lycée)" autocomplete="off">
+      <select id="cat"></select>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input id="note" placeholder="Note (facultatif)">
+      <label style="margin:0;display:flex;align-items:center;gap:6px;color:var(--txt)"><input type="checkbox" id="rnd" style="flex:none;min-width:0"> + code aléatoire</label>
+    </div>
+    <div id="preview"></div>
+    <div class="row" style="margin-top:8px">
+      <button onclick="create()">➕ Créer et copier</button>
+      <button class="sec" onclick="randomOne()">🎲 Aléatoire</button>
+      <button class="sec" onclick="bulk()">⚡ En créer plusieurs</button>
+    </div>
+  </div>
+
+  <div class="row">
+    <input id="q" placeholder="🔍 Rechercher un alias…" oninput="render()">
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div id="list"></div>
+</main>
+
+<dialog id="dlgSet">
+  <h3 style="margin-top:0">Réglages</h3>
+  <label>Ta boîte Gmail centrale (tous les alias arrivent dedans)</label>
+  <input id="baseIn" type="email" placeholder="ton.adresse@gmail.com" style="width:100%">
+  <label>Catégories</label>
+  <div id="catEdit"></div>
+  <div class="row" style="margin-top:6px"><input id="newCat" placeholder="Nouvelle catégorie"><button class="small" onclick="addCat()">Ajouter</button></div>
+  <label>Sauvegarde</label>
+  <div class="row"><button class="sec small" onclick="exportJson()">⬇️ Exporter</button><button class="sec small" onclick="document.getElementById('imp').click()">⬆️ Importer</button><input type="file" id="imp" accept="application/json" hidden onchange="importJson(this)"></div>
+  <p class="help">Tes alias sont gardés dans ce navigateur. Exporte-les pour les retrouver sur un autre appareil.</p>
+  <div class="row" style="justify-content:flex-end;margin-top:10px"><button onclick="saveSettings()">OK</button></div>
+</dialog>
+
+<div id="toast"></div>
+
+<script>
+const KEY='alias-mail-v1';
+const COLORS=['#38bdf8','#a78bfa','#f472b6','#fb923c','#facc15','#4ade80','#2dd4bf','#f87171'];
+let S=JSON.parse(localStorage.getItem(KEY)||'null')||{
+  base:'',
+  cats:[{id:'c1',name:'Achats',color:COLORS[3]},{id:'c2',name:'Jeux',color:COLORS[1]},{id:'c3',name:'Réseaux sociaux',color:COLORS[2]},{id:'c4',name:'École',color:COLORS[5]},{id:'c5',name:'Newsletters',color:COLORS[0]},{id:'c6',name:'Autre',color:COLORS[6]}],
+  items:[]
+};
+let filter='all';
+const $=id=>document.getElementById(id);
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1600)}
+function slug(t){return t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,30)}
+function code(n=4){const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';const r=crypto.getRandomValues(new Uint8Array(n));for(const x of r)s+=a[x%a.length];return s}
+function build(tag){
+  if(!S.base.includes('@'))return '';
+  const [u,d]=S.base.split('@');
+  return `${u.split('+')[0]}+${tag}@${d}`;
+}
+function makeTag(){let t=slug($('tag').value);if(!t)return '';if($('rnd').checked)t+='-'+code();return t}
+function preview(){const t=makeTag();$('preview').textContent=t?(build(t)||'Ajoute ta boîte Gmail dans ⚙️ Réglages'):''}
+function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copié ✓'),()=>{prompt('Copie :',t)})}
+function add(tag,cat,note){
+  const mail=build(tag);if(!mail)return null;
+  if(S.items.some(i=>i.mail===mail)){toast('Existe déjà');return null}
+  const it={id:Date.now()+code(3),mail,tag,cat,note:note||'',date:new Date().toISOString().slice(0,10)};
+  S.items.unshift(it);save();return it;
+}
+function needBase(){if(!S.base){openSettings();toast('Ajoute ta boîte Gmail');return true}return false}
+function create(){
+  if(needBase())return;
+  const t=makeTag();if(!t){$('tag').focus();return}
+  const it=add(t,$('cat').value,$('note').value.trim());
+  if(it){copy(it.mail);$('tag').value='';$('note').value='';preview();render()}
+}
+function randomOne(){
+  if(needBase())return;
+  const it=add('x'+code(6),$('cat').value,$('note').value.trim());
+  if(it){copy(it.mail);render()}
+}
+function bulk(){
+  if(needBase())return;
+  const n=parseInt(prompt('Combien d\'alias aléatoires ? (max 50)','10'));if(!n||n<1)return;
+  const pre=slug($('tag').value)||'x';
+  let k=0;for(let i=0;i<Math.min(n,50);i++){if(add(pre+'-'+code(5),$('cat').value,$('note').value.trim()))k++}
+  render();toast(k+' alias créés');
+}
+function del(id){if(!confirm('Supprimer cet alias de la liste ?'))return;S.items=S.items.filter(i=>i.id!==id);save();render()}
+function move(id,cat){const i=S.items.find(i=>i.id===id);i.cat=cat;save();render()}
+function editNote(id){const i=S.items.find(i=>i.id===id);const n=prompt('Note :',i.note);if(n===null)return;i.note=n.trim();save();render()}
+function inboxUrl(mail){return 'https://mail.google.com/mail/u/0/#search/'+encodeURIComponent('to:'+mail)}
+function render(){
+  $('baseLbl').textContent=S.base?('Boîte centrale : '+S.base):'Aucune boîte configurée';
+  $('cat').innerHTML=S.cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  const count=id=>S.items.filter(i=>i.cat===id).length;
+  $('tabs').innerHTML=`<button class="tab ${filter==='all'?'on':''}" onclick="filter='all';render()">Tout (${S.items.length})</button>`+
+    S.cats.map(c=>`<button class="tab ${filter===c.id?'on':''}" onclick="filter='${c.id}';render()"><span class="dot" style="background:${c.color}"></span>${esc(c.name)} (${count(c.id)})</button>`).join('');
+  const q=$('q').value.toLowerCase();
+  const items=S.items.filter(i=>(!q||(i.mail+' '+i.note).toLowerCase().includes(q))&&(filter==='all'||i.cat===filter));
+  if(!items.length){$('list').innerHTML='<div class="empty">Aucun alias ici pour l’instant.</div>';return}
+  const cats=filter==='all'?S.cats:S.cats.filter(c=>c.id===filter);
+  const orphan=items.filter(i=>!S.cats.some(c=>c.id===i.cat));
+  let h='';
+  for(const c of cats){
+    const its=items.filter(i=>i.cat===c.id);if(!its.length)continue;
+    h+=`<div class="cat"><h3><span class="dot" style="background:${c.color}"></span>${esc(c.name)} <span class="n">${its.length}</span></h3>${its.map(row).join('')}</div>`;
+  }
+  if(orphan.length&&filter==='all')h+=`<div class="cat"><h3>Sans catégorie</h3>${orphan.map(row).join('')}</div>`;
+  $('list').innerHTML=h;
+}
+function row(i){
+  return `<div class="item"><div class="a"><div class="mail">${esc(i.mail)}</div><div class="note">${i.note?esc(i.note)+' · ':''}${i.date}</div></div>
+  <button class="small" onclick="copy('${esc(i.mail)}')">Copier</button>
+  <a class="small" href="${inboxUrl(i.mail)}" target="_blank" rel="noopener" title="Voir les mails reçus">📥</a>
+  <select class="small" style="flex:none;min-width:0;width:44px;padding:6px" title="Changer de catégorie" onchange="move('${i.id}',this.value)">${S.cats.map(c=>`<option value="${c.id}" ${c.id===i.cat?'selected':''}>${esc(c.name)}</option>`).join('')}</select>
+  <button class="small sec" onclick="editNote('${i.id}')" title="Note">✏️</button>
+  <button class="small danger" onclick="del('${i.id}')" title="Supprimer">✕</button></div>`;
+}
+function openSettings(){$('baseIn').value=S.base;renderCatEdit();$('dlgSet').showModal()}
+function renderCatEdit(){
+  $('catEdit').innerHTML=S.cats.map(c=>`<div class="row" style="margin:4px 0"><input type="color" value="${c.color}" style="flex:none;min-width:0;width:42px;padding:2px" onchange="setCat('${c.id}','color',this.value)"><input value="${esc(c.name)}" onchange="setCat('${c.id}','name',this.value)"><button class="small danger" onclick="rmCat('${c.id}')">✕</button></div>`).join('');
+}
+function setCat(id,k,v){S.cats.find(c=>c.id===id)[k]=v.trim()||v;save();render()}
+function addCat(){const n=$('newCat').value.trim();if(!n)return;S.cats.push({id:'c'+Date.now(),name:n,color:COLORS[S.cats.length%COLORS.length]});$('newCat').value='';save();renderCatEdit();render()}
+function rmCat(id){const n=S.items.filter(i=>i.cat===id).length;if(S.cats.length<2)return;if(n&&!confirm(n+' alias passeront dans « Sans catégorie ». Continuer ?'))return;S.cats=S.cats.filter(c=>c.id!==id);if(filter===id)filter='all';save();renderCatEdit();render()}
+function saveSettings(){
+  const b=$('baseIn').value.trim().toLowerCase();
+  if(b&&!/^[^@\s]+@(gmail|googlemail)\.com$/.test(b)){if(!confirm('Les alias « + » marchent à coup sûr avec Gmail. Garder cette adresse quand même ?'))return}
+  if(b&&S.base&&b!==S.base&&S.items.length&&!confirm('Les anciens alias restent sur l’ancienne adresse. Continuer ?'))return;
+  S.base=b;save();$('dlgSet').close();render();preview();
+}
+function exportJson(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='mes-alias-'+new Date().toISOString().slice(0,10)+'.json';a.click()}
+function importJson(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.items||!d.cats)throw 0;
+  for(const c of d.cats)if(!S.cats.some(x=>x.id===c.id))S.cats.push(c);
+  for(const i of d.items)if(!S.items.some(x=>x.mail===i.mail))S.items.push(i);
+  if(!S.base)S.base=d.base||'';save();renderCatEdit();render();toast('Importé ✓')}catch(e){alert('Fichier invalide')}});inp.value=''}
+$('tag').addEventListener('input',preview);$('rnd').addEventListener('change',preview);
+$('tag').addEventListener('keydown',e=>{if(e.key==='Enter')create()});
+render();if(!S.base)setTimeout(openSettings,300);
+</script>
+</body>
+</html>
