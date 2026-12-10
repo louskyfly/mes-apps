@@ -96,6 +96,9 @@ let S=JSON.parse(localStorage.getItem(KEY)||'null')||{
   cats:[{id:'c1',name:'Achats',color:COLORS[3]},{id:'c2',name:'Jeux',color:COLORS[1]},{id:'c3',name:'Réseaux sociaux',color:COLORS[2]},{id:'c4',name:'École',color:COLORS[5]},{id:'c5',name:'Newsletters',color:COLORS[0]},{id:'c6',name:'Autre',color:COLORS[6]}],
   items:[]
 };
+// Boîte centrale séparée choisie par Lucas le 2026-12-10
+const CENTRAL='lucas.devtool@gmail.com';
+if(!S.mig2){S.base=CENTRAL;S.items.forEach(i=>{i.mail=build(i.tag)});S.mig2=true;localStorage.setItem(KEY,JSON.stringify(S))}
 let filter='all';
 const $=id=>document.getElementById(id);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
