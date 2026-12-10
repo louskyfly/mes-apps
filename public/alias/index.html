@@ -75,8 +75,8 @@ a{color:var(--acc)}
 
 <dialog id="dlgSet">
   <h3 style="margin-top:0">Réglages</h3>
-  <label>Ta boîte Gmail centrale (tous les alias arrivent dedans)</label>
-  <input id="baseIn" type="email" placeholder="ton.adresse@gmail.com" style="width:100%">
+  <label>Domaine des alias (addy.io, tout arrive sur lucas.devtool@gmail.com)</label>
+  <input id="baseIn" placeholder="louskyfly.anonaddy.com" style="width:100%">
   <label>Catégories</label>
   <div id="catEdit"></div>
   <div class="row" style="margin-top:6px"><input id="newCat" placeholder="Nouvelle catégorie"><button class="small" onclick="addCat()">Ajouter</button></div>
@@ -99,6 +99,9 @@ let S=JSON.parse(localStorage.getItem(KEY)||'null')||{
 // Boîte centrale séparée choisie par Lucas le 2026-12-10
 const CENTRAL='lucas.devtool@gmail.com';
 if(!S.mig2){S.base=CENTRAL;S.items.forEach(i=>{i.mail=build(i.tag)});S.mig2=true;localStorage.setItem(KEY,JSON.stringify(S))}
+// Passage à addy.io (sans « + ») le 2026-12-10
+const ADDY='louskyfly.anonaddy.com';
+if(!S.mig3){S.base=ADDY;S.items.forEach(i=>{i.mail=build(i.tag)});S.mig3=true;localStorage.setItem(KEY,JSON.stringify(S))}
 let filter='all';
 const $=id=>document.getElementById(id);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
@@ -107,12 +110,13 @@ function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');cle
 function slug(t){return t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,30)}
 function code(n=4){const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';const r=crypto.getRandomValues(new Uint8Array(n));for(const x of r)s+=a[x%a.length];return s}
 function build(tag){
-  if(!S.base.includes('@'))return '';
+  if(!S.base)return '';
+  if(!S.base.includes('@'))return `${tag}@${S.base}`; // domaine addy.io : n'importe quoi@domaine
   const [u,d]=S.base.split('@');
   return `${u.split('+')[0]}+${tag}@${d}`;
 }
 function makeTag(){let t=slug($('tag').value);if(!t)return '';if($('rnd').checked)t+='-'+code();return t}
-function preview(){const t=makeTag();$('preview').textContent=t?(build(t)||'Ajoute ta boîte Gmail dans ⚙️ Réglages'):''}
+function preview(){const t=makeTag();$('preview').textContent=t?(build(t)||'Ajoute le domaine dans ⚙️ Réglages'):''}
 function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copié ✓'),()=>{prompt('Copie :',t)})}
 function add(tag,cat,note){
   const mail=build(tag);if(!mail)return null;
@@ -120,7 +124,7 @@ function add(tag,cat,note){
   const it={id:Date.now()+code(3),mail,tag,cat,note:note||'',date:new Date().toISOString().slice(0,10)};
   S.items.unshift(it);save();return it;
 }
-function needBase(){if(!S.base){openSettings();toast('Ajoute ta boîte Gmail');return true}return false}
+function needBase(){if(!S.base){openSettings();toast('Ajoute le domaine');return true}return false}
 function create(){
   if(needBase())return;
   const t=makeTag();if(!t){$('tag').focus();return}
@@ -144,7 +148,7 @@ function move(id,cat){const i=S.items.find(i=>i.id===id);i.cat=cat;save();render
 function editNote(id){const i=S.items.find(i=>i.id===id);const n=prompt('Note :',i.note);if(n===null)return;i.note=n.trim();save();render()}
 function inboxUrl(mail){return 'https://mail.google.com/mail/u/0/#search/'+encodeURIComponent('to:'+mail)}
 function render(){
-  $('baseLbl').textContent=S.base?('Boîte centrale : '+S.base):'Aucune boîte configurée';
+  $('baseLbl').textContent=S.base?('Alias en @'+S.base.replace(/^.*@/,'')+' → lucas.devtool@gmail.com'):'Aucune boîte configurée';
   $('cat').innerHTML=S.cats.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
   const count=id=>S.items.filter(i=>i.cat===id).length;
   $('tabs').innerHTML=`<button class="tab ${filter==='all'?'on':''}" onclick="filter='all';render()">Tout (${S.items.length})</button>`+
@@ -179,8 +183,7 @@ function addCat(){const n=$('newCat').value.trim();if(!n)return;S.cats.push({id:
 function rmCat(id){const n=S.items.filter(i=>i.cat===id).length;if(S.cats.length<2)return;if(n&&!confirm(n+' alias passeront dans « Sans catégorie ». Continuer ?'))return;S.cats=S.cats.filter(c=>c.id!==id);if(filter===id)filter='all';save();renderCatEdit();render()}
 function saveSettings(){
   const b=$('baseIn').value.trim().toLowerCase();
-  if(b&&!/^[^@\s]+@(gmail|googlemail)\.com$/.test(b)){if(!confirm('Les alias « + » marchent à coup sûr avec Gmail. Garder cette adresse quand même ?'))return}
-  if(b&&S.base&&b!==S.base&&S.items.length&&!confirm('Les anciens alias restent sur l’ancienne adresse. Continuer ?'))return;
+  if(b&&S.base&&b!==S.base&&S.items.length&&!confirm('Les anciens alias restent sur l’ancien domaine. Continuer ?'))return;
   S.base=b;save();$('dlgSet').close();render();preview();
 }
 function exportJson(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='mes-alias-'+new Date().toISOString().slice(0,10)+'.json';a.click()}
